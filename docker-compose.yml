@@ -1,0 +1,202 @@
+services:
+  # ================================
+  # 主应用服务
+  # ================================
+  chacha-voice:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    image: chacha-voice:latest
+    container_name: chacha-voice-app
+    restart: unless-stopped
+
+    # 环境变量
+    environment:
+      - PYTHONPATH=/home/chacha/app/src
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - AZURE_SPEECH_KEY=${AZURE_SPEECH_KEY:-}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - GPU_ENABLED=${GPU_ENABLED:-false}
+      - ENHANCEMENT_LEVEL=${ENHANCEMENT_LEVEL:-standard}
+
+    # 音频设备访问（Linux）
+    devices:
+      - /dev/snd:/dev/snd
+
+    # 音频权限
+    group_add:
+      - audio
+
+    # 卷挂载
+    volumes:
+      - ./logs:/home/chacha/app/logs
+      - ./audio_cache:/home/chacha/app/audio_cache
+      - ./config:/home/chacha/app/config:ro
+
+    # 端口映射（如果有web界面）
+    ports:
+      - "8000:8000"
+
+    # 健康检查
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys; sys.exit(0)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+    # 资源限制
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+          cpus: "2.0"
+        reservations:
+          memory: 1G
+          cpus: "0.5"
+
+  # ================================
+  # 开发环境服务
+  # ================================
+  chacha-voice-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development
+    image: chacha-voice:dev
+    container_name: chacha-voice-dev
+
+    # 环境变量
+    environment:
+      - PYTHONPATH=/home/chacha/app/src
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - AZURE_SPEECH_KEY=${AZURE_SPEECH_KEY:-}
+      - LOG_LEVEL=DEBUG
+
+    # 音频设备访问
+    devices:
+      - /dev/snd:/dev/snd
+    group_add:
+      - audio
+
+    # 开发模式卷挂载（源码映射）
+    volumes:
+      - .:/home/chacha/app
+      - ./logs:/home/chacha/app/logs
+      - ./audio_cache:/home/chacha/app/audio_cache
+
+    # 端口映射（包括jupyter）
+    ports:
+      - "8000:8000"
+      - "8888:8888" # Jupyter
+
+    # 保持容器运行
+    tty: true
+    stdin_open: true
+
+    # 启动命令
+    command: bash
+
+    profiles:
+      - dev
+
+  # ================================
+  # 本地LLM服务 (Ollama)
+  # ================================
+  ollama:
+    image: ollama/ollama:latest
+    container_name: chacha-voice-ollama
+    restart: unless-stopped
+
+    # GPU支持（如果有NVIDIA GPU）
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+    # 端口映射
+    ports:
+      - "11434:11434"
+
+    # 数据持久化
+    volumes:
+      - ollama_data:/root/.ollama
+
+    # 健康检查
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+    profiles:
+      - local-llm
+
+  # ================================
+  # 监控服务 (可选)
+  # ================================
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: chacha-voice-prometheus
+    restart: unless-stopped
+
+    ports:
+      - "9090:9090"
+
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.console.libraries=/etc/prometheus/console_libraries"
+      - "--web.console.templates=/etc/prometheus/consoles"
+      - "--storage.tsdb.retention.time=200h"
+      - "--web.enable-lifecycle"
+
+    profiles:
+      - monitoring
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: chacha-voice-grafana
+    restart: unless-stopped
+
+    ports:
+      - "3000:3000"
+
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+
+    profiles:
+      - monitoring
+
+# ================================
+# 数据卷定义
+# ================================
+volumes:
+  ollama_data:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+
+# ================================
+# 网络配置
+# ================================
+networks:
+  default:
+    name: chacha-voice-network
+    driver: bridge

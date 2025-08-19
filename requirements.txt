@@ -1,0 +1,28 @@
+# 核心依赖
+pyaudio>=0.2.11
+openai>=1.0.0
+numpy>=1.20.0
+asyncio>=3.4.3
+websockets<14.0,>=10.0
+python-dotenv>=0.19.0
+
+# 外部服务依赖
+webrtcvad>=2.0.10
+
+# 本地备用服务依赖
+openai-whisper>=20231117
+librosa>=0.10.0              # 音频增强处理 - 提升ASR准确率
+soundfile>=0.12.0
+torch>=2.0.0
+transformers>=4.30.0
+
+# LLM 相关依赖
+ollama>=0.3.0
+dataclasses-json>=0.6.0
+
+# TTS 相关依赖
+edge-tts                     # 微软Edge TTS服务
+
+# 界面和工具
+rich                         # 命令行界面美化
+mutagen                      # 音频元数据处理 (可选) 

@@ -1,0 +1,62 @@
+name: chacha-voice
+channels:
+  - conda-forge
+  - pytorch
+  - defaults
+
+dependencies:
+  # Python环境
+  - python=3.10
+
+  # 核心依赖
+  - pip
+  - numpy>=1.20.0
+  - scipy
+
+  # 音频处理核心库 (macOS兼容)
+  - librosa>=0.10.0
+  - mutagen
+
+  # 机器学习和深度学习
+  - pytorch>=2.0.0
+  - transformers>=4.30.0
+
+  # 开发工具
+  - black
+  - isort
+  - flake8
+  - mypy
+  - pytest
+  - pytest-asyncio
+  - pytest-cov
+
+  # pip专属依赖 (conda无法安装的)
+  - pip:
+      # OpenAI相关
+      - openai>=1.0.0
+      - openai-whisper>=20231117
+
+      # 音频依赖 (pip安装更兼容)
+      - pyaudio>=0.2.11
+      - soundfile>=0.12.0
+
+      # 网络和异步
+      - "websockets<14.0,>=10.0"
+      - python-dotenv>=0.19.0
+
+      # VAD和音频处理
+      - webrtcvad>=2.0.10
+
+      # 本地LLM
+      - ollama>=0.3.0
+      - dataclasses-json>=0.6.0
+
+      # TTS服务
+      - edge-tts
+
+      # 界面美化
+      - rich
+
+      # 开发依赖
+      - pre-commit>=3.0.0
+      - myst-parser>=1.0.0
